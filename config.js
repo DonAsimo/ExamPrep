@@ -15,6 +15,6 @@ const CONFIG = {
     { id: "web", name: "Веб-программирование (PHP)", semester: "Экзамены",
       teacher: "", groups: ["759ITS"], file: "questions/web.txt" },
     { id: "networks", name: "Компьютерные сети 2", semester: "Экзамены",
-      teacher: "", groups: ["759 KM , 759ITS"], file: "questions/networks.txt" }
+      teacher: "", groups: ["759 KM , 759ITS"], file: "networks.txt" }
   ]
 };
