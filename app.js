@@ -11,17 +11,35 @@ let timer;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+// Обычный формат из Word: "1. Вопрос", затем "А) ...", "Б) ..."; правильный всегда первый (А).
+function parseLettered(text) {
+  const letters = ["AА", "BБВ", "CСВ", "DГ", "EЕД"];
+  const num = /^\s*(?:\*\*)?\d{1,4}\s*[.):](?!\d)\s*/, head = /^\s*(тема(\s|$)|[tт]\s?-?\s?\d)/i;
+  const out = []; let q = null;
+  for (const line of text.replace(/^\uFEFF/, "").replace(/\u00A0/g, " ").split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:-\s*)?([A-Ea-eАБВГДЕС])\s?[).]\s*(.*)$/);
+    const n = q ? q.answers.length : 0;
+    if (num.test(line)) { q = { text: line.replace(num, "").replace(/\s*\*\*\s*$/, ""), answers: [] }; out.push(q); }
+    else if (head.test(line) || /^\s*_{5,}/.test(line)) q = null;
+    else if (q && m && n < 5 && letters[n].includes(m[1].toUpperCase())) q.answers.push({ text: m[2], ok: n === 0 });
+    else if (q && line.trim()) { if (n) q.answers[n - 1].text += "\n" + line; else q.text += "\n" + line; }
+  }
+  out.forEach(q => { q.text = q.text.trim(); q.answers.forEach(x => x.text = x.text.trim()); });
+  return out;
+}
+
 // Формат файла: "? вопрос", "+ верный ответ", "- неверный ответ".
 // Строки с отступом в 4 пробела продолжают предыдущий вопрос или ответ (код и т. п.).
 function parse(text) {
-  const out = []; let q = null, last = null;
+  let out = []; let q = null, last = null;
   for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const m = line.match(/^([?+-]) (.*)$/);
     if (m && m[1] === "?") { q = last = { text: m[2], answers: [] }; out.push(q); }
     else if (m && q) { last = { text: m[2], ok: m[1] === "+" }; q.answers.push(last); }
     else if (last && line.startsWith("    ")) last.text += "\n" + line.slice(4);
   }
-  return out.filter(q => q.answers.length > 1 && q.answers.filter(a => a.ok).length === 1)
+  if (!out.length) out = parseLettered(text);
+  return out.filter(q => q.text && q.answers.every(a => a.text) && q.answers.length > 1 && q.answers.filter(a => a.ok).length === 1)
     .map((q, i) => ({ ...q, id: i + 1, key: q.text + "|" + q.answers.find(a => a.ok).text }));
 }
 
@@ -68,7 +86,7 @@ function subjectList() {
   document.getElementById("file").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const questions = parse(await f.text());
-    if (!questions.length) return alert("Вопросы не найдены. Формат: ? вопрос, + верный, - неверный");
+    if (!questions.length) return alert("Вопросы не найдены. Формат: 1. Вопрос, затем А) верный ответ, Б) ...");
     custom = { id: "custom", name: f.name, semester: "Мой файл", teacher: "", groups: [], questions };
     location.hash = "#/subject/custom";
   };
@@ -167,7 +185,7 @@ function test() {
         let cls = "";
         if (reveal) cls = a.ok ? "ok" : it.pick === j ? "bad" : "";
         else if (it.pick === j) cls = "picked";
-        return `<button class="ans ${cls}" data-j="${j}" ${reveal ? "disabled" : ""}><i>${"АБВГДЕЖЗ"[j] || j + 1}</i><span>${esc(a.text)}</span></button>`;
+        return `<button class="ans ${cls}" data-j="${j}" ${reveal ? "disabled" : ""}><i>${"ABCDEFGH"[j] || j + 1}</i><span>${esc(a.text)}</span></button>`;
       }).join("") +
       `<button class="ans skip ${it.pick === -1 ? "skipped" : ""}" data-j="-1" ${reveal ? "disabled" : ""}>Пропустить вопрос</button>`;
     el.querySelector(".star").onclick = () => {

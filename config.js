@@ -13,6 +13,8 @@ const CONFIG = {
     { id: "ai", name: "Искусственный интеллект", semester: "Экзамены",
       teacher: "", groups: [], file: "questions/ai.txt" },
     { id: "web", name: "Веб-программирование (PHP)", semester: "Экзамены",
-      teacher: "", groups: [], file: "questions/web.txt" }
+      teacher: "", groups: [], file: "questions/web.txt" },
+    { id: "networks", name: "Компьютерные сети 2", semester: "Экзамены",
+      teacher: "", groups: [], file: "questions/networks.txt" }
   ]
 };
