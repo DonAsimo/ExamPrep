@@ -1,10 +1,10 @@
 // ЗДЕСЬ меняются название сайта и список предметов.
 const CONFIG = {
-  title: "ExamPrep",
+  title: "Зачётка",
   subtitle: "Платформа для самотестирования и подготовки к экзаменам",
   university: "",   // впишите название университета
   // баллы
-  score: { right: 2, wrong: -1, skip: 0 },
+  score: { right: 2, wrong: -3, skip: -2 },
   subjects: [
     { id: "graphics", name: "Компьютерная графика", semester: "Экзамены",
       teacher: "", groups: ["759КМ"], file: "questions/graphics.txt" },

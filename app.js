@@ -1,11 +1,12 @@
 const app = document.getElementById("app");
-const THEMES = ["dark", "ocean", "light"];
+const THEMES = ["night", "board", "graphite"];
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem("ep_" + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("ep_" + k, JSON.stringify(v)); } catch {} }
 };
 let custom = null;   // предмет, загруженный из файла пользователя
 let session = null;  // текущий тест
+let timer;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -33,25 +34,37 @@ async function load(s) {
   return s.questions = parse(await r.text());
 }
 
+// обложки предметов: сколько вопросов из базы уже попадалось
+const books = list => `<div class="grid">${list.map(s => `
+  <a class="book" href="#/subject/${encodeURIComponent(s.id)}" data-id="${esc(s.id)}"><b>${esc(s.name)}</b>
+  <div class="muted">${s.teacher ? "Преподаватель: " + esc(s.teacher) : "&nbsp;"}</div>${s.groups.map(g => `<span class="badge">${esc(g)}</span>`).join(" ") || "&nbsp;"}
+  <div class="meter"><i style="width:0"></i></div><small class="muted">Загрузка…</small></a>`).join("")}</div>`;
+const fillBooks = () => subjects().forEach(async s => {
+  try {
+    const qs = await load(s), seen = new Set(store.get("seen_" + s.id, []));
+    const n = qs.filter(q => seen.has(q.key)).length;
+    const el = app.querySelector(`.book[data-id="${CSS.escape(s.id)}"]`); if (!el) return;
+    el.querySelector(".meter i").style.width = (qs.length ? n / qs.length * 100 : 0) + "%";
+    el.querySelector("small").textContent = `Пройдено ${n} из ${qs.length} вопросов`;
+  } catch {}
+});
+
 function home() {
-  const features = [["📚", "Разные предметы", "Тесты по семестрам"], ["⚡", "Быстрая проверка", "Ответ виден сразу"], ["🎯", "Режим экзамена", "Результат только в конце"], ["📊", "Прогресс", "История попыток и ошибки"], ["⭐", "Избранное", "Сложные вопросы под рукой"]];
   app.innerHTML = `
-    <section class="panel center"><h1>${esc(CONFIG.title)}</h1>
-      <p class="muted">${esc(CONFIG.subtitle)}${CONFIG.university ? "<br><b>" + esc(CONFIG.university) + "</b>" : ""}</p>
-      <div class="row"><a class="btn primary" href="#/subjects">Начать тестирование</a></div></section>
-    <div class="grid">${features.map(f => `<div class="card center"><div style="font-size:30px">${f[0]}</div><b>${f[1]}</b><p class="muted">${f[2]}</p></div>`).join("")}</div>
-    <h2>Как это работает?</h2>
-    <p class="muted">1. Выберите предмет → 2. Настройте тест → 3. Отвечайте → 4. Посмотрите результат и повторите ошибки</p>`;
+    <section class="hero"><h1>Сдай сессию<br><em>без шпаргалок</em></h1>
+      <p class="muted">${esc(CONFIG.subtitle)}${CONFIG.university ? " · " + esc(CONFIG.university) : ""}</p></section>
+    <h2>Твоя зачётка</h2>${books(subjects())}
+    <h2>Как считаются баллы</h2>
+    <p>Верно: <b>+${CONFIG.score.right}</b> · Неверно: <b>${CONFIG.score.wrong}</b> · Пропуск: <b>${CONFIG.score.skip}</b> · Максимум за экзамен: <b>${25 * CONFIG.score.right}</b></p>`;
+  fillBooks();
 }
 
 function subjectList() {
   const sem = {};
   subjects().forEach(s => (sem[s.semester] ||= []).push(s));
-  app.innerHTML = `<h2>Выберите предмет</h2>` + Object.entries(sem).map(([name, list]) => `
-    <h2 class="muted">${esc(name)}</h2><div class="grid">${list.map(s => `
-      <a class="card center" href="#/subject/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b>
-      <p class="muted">${s.teacher ? "Преподаватель: " + esc(s.teacher) : "&nbsp;"}</p>${s.groups.map(g => `<span class="badge">${esc(g)}</span>`).join(" ")}</a>`).join("")}</div>`).join("") + `
-    <div class="panel center" style="margin-top:24px">Проверить свой файл с вопросами (.txt)<br><br><input type="file" id="file" accept=".txt"></div>`;
+  app.innerHTML = Object.entries(sem).map(([name, list]) => `<h2>${esc(name)}</h2>${books(list)}`).join("") + `
+    <div class="panel center" style="margin-top:30px">Проверить свой файл с вопросами (.txt)<br><br><input type="file" id="file" accept=".txt"></div>`;
+  fillBooks();
   document.getElementById("file").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const questions = parse(await f.text());
@@ -96,9 +109,7 @@ async function setup(id) {
       if (o.preset === "miss") pool = pool.filter(q => miss.includes(q.key));
       if (o.preset === "fav") pool = pool.filter(q => store.get("fav_" + id, []).includes(q.key));
       if (!pool.length) return alert("В этой подборке пока нет вопросов.");
-      // перемешивание: случайная выборка; без него — по порядку
-      pool = (o.keep ? pool : shuffle(pool)).slice(0, o.count);
-      session = { s, exam: o.exam, done: false, items: pool.map(q => ({ q, answers: shuffle(q.answers), pick: null })) };
+      newTest(s, o, pool);
       location.hash = "#/test";
     };
     app.querySelector("#dl").onclick = () => {
@@ -111,25 +122,52 @@ async function setup(id) {
   draw();
 }
 
+// Новый тест: сначала вопросы, которые ещё не попадались; когда они кончаются, круг начинается заново.
+function newTest(s, o, pool) {
+  const key = "seen_" + s.id;
+  let seen = new Set(store.get(key, []));
+  const mix = list => o.keep ? list : shuffle(list);
+  const fresh = pool.filter(q => !seen.has(q.key)), old = pool.filter(q => seen.has(q.key));
+  const picked = [], texts = new Set();
+  const take = list => list.forEach(q => {
+    if (picked.length < o.count && !texts.has(q.text)) { picked.push(q); texts.add(q.text); }
+  });
+  take(mix(fresh));
+  if (picked.length < o.count) {
+    pool.forEach(q => seen.delete(q.key));
+    take(mix(old));
+  }
+  picked.forEach(q => seen.add(q.key));
+  store.set(key, [...seen]);
+  session = { s, start: Date.now(), o: { ...o }, pool, exam: o.exam, done: false, items: picked.map(q => ({ q, answers: shuffle(q.answers), pick: null })) };
+}
+
 // pick: null — без ответа, -1 — пропущен, иначе номер ответа
 function test() {
   if (!session) return location.hash = "#/subjects";
   const { s, items, exam } = session;
-  app.innerHTML = `<div class="bar"><b>${esc(s.name)}</b><span id="prog"></span><button class="primary" id="finish"></button></div>
-    <div class="grid">${items.map((_, i) => `<div class="card" id="q${i}"></div>`).join("")}</div><dialog id="res"></dialog>`;
+  app.innerHTML = `<div class="bar"><div class="barrow"><span class="big" id="prog"></span><b>${esc(s.name)}</b><span id="time"></span><button class="primary" id="finish"></button></div>
+    <div class="map">${items.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join("")}</div></div>
+    <div class="quiz">${items.map((_, i) => `<div class="q" id="q${i}"></div>`).join("")}</div><dialog id="res"></dialog>`;
+  app.querySelectorAll(".map button").forEach(b => b.onclick = () => document.getElementById("q" + b.dataset.i).scrollIntoView());
+  const clock = () => {
+    const t = Math.floor(((session.end || Date.now()) - session.start) / 1000);
+    document.getElementById("time").textContent = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  };
+  clearInterval(timer); clock(); timer = setInterval(clock, 1000);
   const favKey = "fav_" + s.id;
 
   const card = i => {
     const it = items[i], el = document.getElementById("q" + i);
     const reveal = session.done || (!exam && it.pick !== null);
     const starred = store.get(favKey, []).includes(it.q.key);
-    el.innerHTML = `<div class="qhead"><span class="qtext"><span class="muted">${i + 1} · №${it.q.id}</span> ${esc(it.q.text)}</span>
+    el.innerHTML = `<span class="num">${i + 1}<small>№${it.q.id} в базе</small></span><div class="qhead"><span class="qtext">${esc(it.q.text)}</span>
       <button class="star" title="В избранное">${starred ? "★" : "☆"}</button></div>` +
       it.answers.map((a, j) => {
         let cls = "";
         if (reveal) cls = a.ok ? "ok" : it.pick === j ? "bad" : "";
         else if (it.pick === j) cls = "picked";
-        return `<button class="ans ${cls}" data-j="${j}" ${reveal ? "disabled" : ""}>${esc(a.text)}</button>`;
+        return `<button class="ans ${cls}" data-j="${j}" ${reveal ? "disabled" : ""}><i>${"АБВГДЕЖЗ"[j] || j + 1}</i><span>${esc(a.text)}</span></button>`;
       }).join("") +
       `<button class="ans skip ${it.pick === -1 ? "skipped" : ""}" data-j="-1" ${reveal ? "disabled" : ""}>Пропустить вопрос</button>`;
     el.querySelector(".star").onclick = () => {
@@ -143,8 +181,13 @@ function test() {
     });
   };
   const progress = () => {
-    document.getElementById("prog").textContent = `Отвечено ${items.filter(x => x.pick !== null).length} из ${items.length}`;
+    document.getElementById("prog").innerHTML = `${items.filter(x => x.pick !== null).length}<small> / ${items.length}</small>`;
     document.getElementById("finish").textContent = session.done ? "Результат" : "Завершить";
+    app.querySelectorAll(".map button").forEach((b, i) => {
+      const it = items[i], answered = it.pick !== null && it.pick !== -1;
+      b.className = it.pick === -1 || (session.done && !answered) ? "skipped" : !answered ? "" :
+        session.done || !exam ? (it.answers[it.pick].ok ? "ok" : "bad") : "done";
+    });
   };
   const result = () => {
     const r = { right: 0, wrong: 0, skip: 0 };
@@ -155,14 +198,20 @@ function test() {
   };
   const show = () => {
     const r = result(), d = document.getElementById("res");
-    d.innerHTML = `<h2>Результаты теста</h2><p>✅ Правильных: <b>${r.right}</b></p><p>❌ Неправильных: <b>${r.wrong}</b></p>
-      <p>⏭ Пропущено: <b>${r.skip}</b></p><p>Баллы: <b>${r.points}</b> из ${r.max}</p>
-      <form method="dialog"><button class="primary">Закрыть</button></form>`;
+    const pct = Math.max(0, Math.round(r.points / r.max * 100));
+    const [word, color] = pct >= 85 ? ["Отлично", "var(--ok)"] : pct >= 60 ? ["Хорошо", "var(--accent)"] : ["Ещё разок", "var(--accent2)"];
+    d.innerHTML = `<h2>Результаты теста</h2><div class="stamp" style="--c:${color}">${word}<small>${r.points} из ${r.max} баллов</small></div>
+      <p>✅ Правильных: <b>${r.right}</b><br>❌ Неправильных: <b>${r.wrong}</b><br>⏭ Пропущено: <b>${r.skip}</b></p>
+      <form method="dialog" class="row"><button type="button" class="primary" id="again">🔁 Попробовать ещё раз</button><button>Закрыть</button></form>`;
+    d.querySelector("#again").onclick = () => {
+      newTest(s, session.o, session.pool);
+      d.close(); window.scrollTo(0, 0); test();
+    };
     d.showModal();
   };
   const finish = () => {
     if (!session.done) {
-      session.done = true;
+      session.done = true; session.end = Date.now(); clock();
       let miss = store.get("miss_" + s.id, []);
       items.forEach(it => {
         if (it.pick === null || it.pick === -1) return;
@@ -191,6 +240,7 @@ function stats() {
 }
 
 async function route() {
+  clearInterval(timer);
   const [, page, arg] = location.hash.split("/");
   window.scrollTo(0, 0);
   try {
@@ -202,10 +252,10 @@ async function route() {
   } catch (e) { app.innerHTML = `<p class="muted">Ошибка: ${esc(e.message)}</p>`; }
 }
 
-document.documentElement.dataset.theme = store.get("theme", "dark");
+document.documentElement.dataset.theme = store.get("dark", "night");
 document.getElementById("paletteBtn").onclick = () => {
   const next = THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length];
-  document.documentElement.dataset.theme = next; store.set("theme", next);
+  document.documentElement.dataset.theme = next; store.set("dark", next);
 };
 document.getElementById("logo").textContent = document.title = CONFIG.title;
 window.onhashchange = route;
