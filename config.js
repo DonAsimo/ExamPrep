@@ -11,10 +11,10 @@ const CONFIG = {
     { id: "os", name: "Операционные системы", semester: "Экзамены",
       teacher: "", groups: ["759КМ", "759ITS"], file: "questions/os.txt" },
     { id: "ai", name: "Искусственный интеллект", semester: "Экзамены",
-      teacher: "", groups: [], file: "questions/ai.txt" },
+      teacher: "", groups: ["759ITS"], file: "questions/ai.txt" },
     { id: "web", name: "Веб-программирование (PHP)", semester: "Экзамены",
-      teacher: "", groups: [], file: "questions/web.txt" },
+      teacher: "", groups: ["759ITS"], file: "questions/web.txt" },
     { id: "networks", name: "Компьютерные сети 2", semester: "Экзамены",
-      teacher: "", groups: [], file: "questions/networks.txt" }
+      teacher: "", groups: ["759 KM , 759ITS"], file: "questions/networks.txt" }
   ]
 };
