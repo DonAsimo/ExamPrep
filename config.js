@@ -7,7 +7,7 @@ const CONFIG = {
   score: { right: 2, wrong: -3, skip: -2 },
   subjects: [
     { id: "graphics", name: "Компьютерная графика", semester: "Экзамены",
-      teacher: "", groups: ["759КМ"], file: "questions/graphics.txt" },
+      teacher: "", groups: ["759КМ, 759ITS"], file: "questions/graphics.txt" },
     { id: "os", name: "Операционные системы", semester: "Экзамены",
       teacher: "", groups: ["759КМ", "759ITS"], file: "questions/os.txt" },
     { id: "ai", name: "Искусственный интеллект", semester: "Экзамены",
