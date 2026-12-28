@@ -2,7 +2,7 @@
 const CONFIG = {
   title: "Зачётка",
   subtitle: "Платформа для самотестирования и подготовки к экзаменам",
-  university: "",   // впишите название университета
+  university: "ODLAR YURDU",   // впишите название университета
   // баллы
   score: { right: 2, wrong: -3, skip: -2 },
   subjects: [
