@@ -14,7 +14,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 // Обычный формат из Word: "1. Вопрос", затем "А) ...", "Б) ..."; правильный всегда первый (А).
 function parseLettered(text) {
   const letters = ["AА", "BБВ", "CСВ", "DГ", "EЕД"];
-  const num = /^\s*(?:\*\*)?\d{1,4}\s*[.):](?!\d)\s*/, head = /^\s*(тема(\s|$)|[tт]\s?-?\s?\d)/i;
+  const num = /^\s*(?:\*\*)?\d{1,4}\s*[.):](?!\d)\s*/, head = /^\s*(тема([\s:.]|$)|[tт]\s?-?\s?\d)/i;
   const out = []; let q = null;
   for (const line of text.replace(/^\uFEFF/, "").replace(/\u00A0/g, " ").split(/\r?\n/)) {
     const m = line.match(/^\s*(?:-\s*)?([A-Ea-eАБВГДЕС])\s?[).]\s*(.*)$/);
