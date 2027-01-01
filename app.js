@@ -146,9 +146,10 @@ function newTest(s, o, pool) {
   let seen = new Set(store.get(key, []));
   const mix = list => o.keep ? list : shuffle(list);
   const fresh = pool.filter(q => !seen.has(q.key)), old = pool.filter(q => seen.has(q.key));
-  const picked = [], texts = new Set();
+  // повторы по тексту не отсеиваются: на экзамене могут быть разные версии одного вопроса
+  const picked = [];
   const take = list => list.forEach(q => {
-    if (picked.length < o.count && !texts.has(q.text)) { picked.push(q); texts.add(q.text); }
+    if (picked.length < o.count && !picked.includes(q)) picked.push(q);
   });
   take(mix(fresh));
   if (picked.length < o.count) {
